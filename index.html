@@ -2,10 +2,10 @@
 <html lang="uz">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>O'zbekiston Mahallasi — 3D</title>
   <style>
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
       margin: 0;
       padding: 0;
@@ -15,6 +15,7 @@
       background: #130e24;
       font-family: "Segoe UI", Arial, sans-serif;
       color: #f8fafc;
+      touch-action: none;
     }
     #scene-container {
       position: fixed;
@@ -37,14 +38,25 @@
     }
     .top-bar > * { pointer-events: auto; }
     .brand {
-      background: rgba(14, 19, 36, 0.88);
+      background: rgba(14, 19, 36, 0.9);
       border: 1px solid rgba(250, 204, 21, 0.35);
       backdrop-filter: blur(10px);
       padding: 8px 12px;
       border-radius: 12px;
     }
-    .brand h1 { margin: 0; font-size: 0.98rem; color: #facc15; }
+    .brand h1 { margin: 0; font-size: 0.96rem; color: #facc15; }
     .brand p { margin: 2px 0 0; font-size: 0.72rem; color: #cbd5e1; }
+    .owner-badge {
+      display: inline-block;
+      margin-top: 4px;
+      font-size: 0.68rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(45, 212, 191, 0.16);
+      border: 1px solid rgba(45, 212, 191, 0.45);
+      color: #5eead4;
+      font-weight: 700;
+    }
 
     .controls-top {
       display: flex;
@@ -61,7 +73,7 @@
       font-size: 0.8rem;
       backdrop-filter: blur(10px);
     }
-    input { width: 155px; }
+    input { width: 150px; }
     button { cursor: pointer; }
     button.gold {
       background: #facc15;
@@ -75,11 +87,16 @@
       font-weight: 800;
       border: none;
     }
+    button.danger {
+      background: #dc2626;
+      color: #ffffff;
+      font-weight: 800;
+      border: none;
+    }
 
-    /* Yig'iladigan reyting bloki */
     .ranking-wrap {
       position: fixed;
-      top: 72px;
+      top: 78px;
       right: 10px;
       z-index: 22;
       display: flex;
@@ -102,16 +119,14 @@
       width: 220px;
       max-height: 55vh;
       overflow-y: auto;
-      background: rgba(13, 18, 34, 0.94);
+      background: rgba(13, 18, 34, 0.95);
       border: 1px solid rgba(56, 189, 248, 0.35);
       backdrop-filter: blur(12px);
       border-radius: 14px;
       padding: 10px;
       box-shadow: 0 12px 28px rgba(0,0,0,0.55);
     }
-    .ranking-box.open {
-      display: block;
-    }
+    .ranking-box.open { display: block; }
     .ranking-title {
       font-size: 0.8rem;
       font-weight: 800;
@@ -136,6 +151,50 @@
     }
     .rank-item strong { color: #2dd4bf; }
     .rank-sub { color: #94a3b8; font-size: 0.69rem; margin-top: 2px; }
+
+    .cam-pad {
+      position: fixed;
+      bottom: 12px;
+      right: 12px;
+      z-index: 21;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      align-items: flex-end;
+    }
+    .cam-btns {
+      display: flex;
+      gap: 5px;
+    }
+    .cam-btns button {
+      padding: 7px 10px;
+      font-weight: 800;
+      border-radius: 10px;
+      background: rgba(13, 18, 34, 0.92);
+      border-color: rgba(148, 163, 184, 0.3);
+    }
+    .device-pill {
+      font-size: 0.68rem;
+      color: #cbd5e1;
+      background: rgba(13, 18, 34, 0.9);
+      border: 1px solid rgba(255,255,255,0.14);
+      padding: 4px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .hint-pill {
+      position: fixed;
+      bottom: 12px;
+      left: 12px;
+      z-index: 19;
+      font-size: 0.7rem;
+      color: #cbd5e1;
+      background: rgba(13, 18, 34, 0.86);
+      border: 1px solid rgba(255,255,255,0.12);
+      padding: 5px 10px;
+      border-radius: 9px;
+      pointer-events: none;
+    }
 
     .label-3d {
       padding: 4px 10px;
@@ -182,13 +241,13 @@
     .house-editor {
       display: none;
       position: fixed;
-      bottom: 12px;
+      bottom: 52px;
       left: 12px;
       right: 12px;
       z-index: 30;
       width: auto;
       max-width: 390px;
-      background: rgba(13, 18, 34, 0.96);
+      background: rgba(13, 18, 34, 0.97);
       border: 1px solid #facc15;
       backdrop-filter: blur(12px);
       border-radius: 16px;
@@ -230,8 +289,8 @@
     }
     .style-btn { padding: 6px 4px; font-size: 0.7rem; font-weight: 700; border-radius: 8px; }
     .style-btn.active { background: #facc15; color: #090d18; border-color: #facc15; }
-    .editor-actions { display: flex; gap: 6px; }
-    .editor-actions button { flex: 1; }
+    .editor-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .editor-actions button { flex: 1; min-width: 90px; }
 
     .modal-bg {
       display: none;
@@ -266,18 +325,19 @@
     }
     .err-msg { color: #f87171; font-size: 0.78rem; margin-top: 6px; min-height: 16px; }
 
-    /* Telefon va kichik ekranlar uchun ixcham rejim */
     @media (max-width: 640px) {
       .brand { padding: 6px 10px; }
-      .brand h1 { font-size: 0.85rem; }
+      .brand h1 { font-size: 0.84rem; }
       .brand p { display: none; }
       input, select, button { padding: 6px 8px; font-size: 0.74rem; border-radius: 8px; }
-      input { width: 112px; }
-      select { max-width: 120px; }
+      input { width: 108px; }
+      select { max-width: 115px; }
       .ranking-wrap { top: 88px; right: 8px; }
       .ranking-toggle { padding: 6px 10px; font-size: 0.74rem; }
       .ranking-box { width: 185px; max-height: 45vh; padding: 8px; }
-      .house-editor { bottom: 8px; left: 8px; right: 8px; padding: 12px; }
+      .hint-pill { display: none; }
+      .cam-pad { bottom: 8px; right: 8px; }
+      .house-editor { bottom: 68px; left: 8px; right: 8px; padding: 12px; }
     }
   </style>
 </head>
@@ -288,6 +348,7 @@
     <div class="brand">
       <h1>O'ZBEKISTON MAHALLASI · 3D</h1>
       <p>1 qavatli uy yarating · Uy ustiga bosib uzoqroq joydan osmono'par bino quring · @ozod_code</p>
+      <span class="owner-badge" id="ownerStatusBadge">Mehmon rejimi</span>
     </div>
     <div class="controls-top">
       <input id="searchInput" type="text" placeholder="Nik yoki viloyat..." />
@@ -299,7 +360,6 @@
     </div>
   </div>
 
-  <!-- Yig'iladigan reyting -->
   <div class="ranking-wrap">
     <button class="ranking-toggle" id="rankingToggle" onclick="toggleRanking()">🏆 Reyting ▾</button>
     <aside class="ranking-box" id="rankingBox">
@@ -309,6 +369,19 @@
       </div>
       <div id="rankingList"></div>
     </aside>
+  </div>
+
+  <div class="hint-pill">1 barmoq/sichqoncha: aylantirish · 2 barmoq/o'ng tugma: surish · Pinch/g'ildirak: yaqinlashish</div>
+
+  <div class="cam-pad">
+    <div class="cam-btns">
+      <button onclick="zoomCamera(0.78)" title="Yaqinlashtirish">+</button>
+      <button onclick="zoomCamera(1.28)" title="Uzoqlashtirish">−</button>
+      <button onclick="resetView()" title="Markaz">Markaz</button>
+    </div>
+    <div class="device-pill" id="deviceIdPill" onclick="copyDeviceId()" title="Nusxalash uchun bosing">
+      🔑 ID yuklanmoqda...
+    </div>
   </div>
 
   <div class="house-editor" id="houseEditor">
@@ -341,6 +414,7 @@
 
     <div class="editor-actions">
       <button class="gold" onclick="saveAllData()">Saqlash</button>
+      <button class="danger" id="btnDeleteHouse" style="display:none;" onclick="deleteSelectedHouse()">🗑️ Uyni o'chirish</button>
       <button onclick="openDonatModal()">Karta (9860...)</button>
     </div>
   </div>
@@ -389,9 +463,57 @@
     import { OrbitControls } from "three/addons/controls/OrbitControls.js";
     import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 
-    const STORAGE_KEY = "ozodcode_mahalla_users_v6";
-    const MY_NIK_KEY = "ozodcode_my_nik_v6";
+    const STORAGE_KEY = "ozodcode_mahalla_users_v7";
+    const MY_NIK_KEY = "ozodcode_my_nik_v7";
+    const DEVICE_ID_KEY = "ozodcode_device_id_v7";
     const PRICE_PER_FLOOR = 200;
+
+    // Noutbuk va telefoningizdagi qurilma ID larini (pastdagi 🔑 tugmadan nusxalab) shu yerga qo'ying:
+    const OWNER_DEVICE_IDS = [
+      // "dev-xxxxxxxx",
+      // "dev-yyyyyyyy"
+    ];
+
+    function getOrCreateDeviceId() {
+      let id = "";
+      try { id = localStorage.getItem(DEVICE_ID_KEY) || ""; } catch (e) {}
+      if (!id) {
+        const raw = [
+          navigator.userAgent || "",
+          screen.width + "x" + screen.height,
+          navigator.platform || "",
+          Math.random().toString(36).slice(2, 10)
+        ].join("|");
+        let hash = 2166136261;
+        for (let i = 0; i < raw.length; i++) {
+          hash ^= raw.charCodeAt(i);
+          hash = Math.imul(hash, 16777619);
+        }
+        id = "dev-" + (hash >>> 0).toString(16) + "-" + Math.random().toString(36).slice(2, 6);
+        try { localStorage.setItem(DEVICE_ID_KEY, id); } catch (e) {}
+      }
+      return id;
+    }
+
+    const CURRENT_DEVICE_ID = getOrCreateDeviceId();
+    const isOwnerDevice = OWNER_DEVICE_IDS.includes(CURRENT_DEVICE_ID);
+
+    document.getElementById("deviceIdPill").textContent = `🔑 ID: ${CURRENT_DEVICE_ID} (nusxalash)`;
+    document.getElementById("ownerStatusBadge").textContent = isOwnerDevice
+      ? "👑 OWNER REJIMI (Avto tanildi)"
+      : "Mehmon rejimi";
+    if (isOwnerDevice) {
+      document.getElementById("ownerStatusBadge").style.background = "rgba(250, 204, 21, 0.22)";
+      document.getElementById("ownerStatusBadge").style.borderColor = "#facc15";
+      document.getElementById("ownerStatusBadge").style.color = "#facc15";
+    }
+
+    window.copyDeviceId = () => {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(CURRENT_DEVICE_ID).catch(() => {});
+      }
+      alert("Qurilma ID nusxalandi: " + CURRENT_DEVICE_ID + "\nBuni OWNER_DEVICE_IDS ro'yxatiga qo'shing.");
+    };
 
     const REGIONS = [
       { name: "TOSHKENT SHAHRI", x: 0, z: 0, landmark: "tower" },
@@ -442,9 +564,14 @@
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.screenSpacePanning = true;
+    controls.rotateSpeed = 0.85;
+    controls.zoomSpeed = 0.95;
+    controls.panSpeed = 0.9;
     controls.maxPolarAngle = Math.PI / 2.15;
-    controls.minDistance = 8;
-    controls.maxDistance = 250;
+    controls.minDistance = 6;
+    controls.maxDistance = 260;
 
     scene.add(new THREE.AmbientLight(0xa3bce8, 1.15));
     const sunLight = new THREE.DirectionalLight(0xffd29d, 1.65);
@@ -492,6 +619,22 @@
     let selectedNik = null;
     let users = [];
     const userCoords = new Map();
+
+    window.zoomCamera = (factor) => {
+      const offset = camera.position.clone().sub(controls.target);
+      offset.multiplyScalar(factor);
+      const len = offset.length();
+      if (len < controls.minDistance) offset.setLength(controls.minDistance);
+      if (len > controls.maxDistance) offset.setLength(controls.maxDistance);
+      camera.position.copy(controls.target).add(offset);
+      controls.update();
+    };
+
+    window.resetView = () => {
+      controls.target.set(0, 2, 0);
+      camera.position.set(24, 26, 38);
+      controls.update();
+    };
 
     function createBaseOneFloorHouse(styleKey = "klassik", userNik = "") {
       const cfg = STYLE_CONFIG[styleKey] || STYLE_CONFIG.klassik;
@@ -723,6 +866,9 @@
       document.getElementById("edNik").textContent = u.egasi ? `👑 ${u.nik} (EGASI)` : u.nik;
       const btnTower = document.getElementById("btnCreateTower");
       const towerCtrls = document.getElementById("towerControls");
+      const btnDel = document.getElementById("btnDeleteHouse");
+
+      btnDel.style.display = isOwnerDevice ? "block" : "none";
 
       if (!u.osmonoparBor) {
         btnTower.style.display = "block";
@@ -753,6 +899,18 @@
     window.closeHouseEditor = () => {
       document.getElementById("houseEditor").style.display = "none";
       selectedNik = null;
+    };
+
+    window.deleteSelectedHouse = () => {
+      if (!isOwnerDevice || !selectedNik) return;
+      const targetNik = selectedNik.toLowerCase();
+      users = users.filter((u) => u.nik.toLowerCase() !== targetNik);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(users));
+      if ((localStorage.getItem(MY_NIK_KEY) || "").toLowerCase() === targetNik) {
+        localStorage.removeItem(MY_NIK_KEY);
+      }
+      closeHouseEditor();
+      buildScene();
     };
 
     window.createSkyscraperBesideHouse = () => {
@@ -910,7 +1068,7 @@
     });
 
     renderer.domElement.addEventListener("pointerup", (e) => {
-      if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6) return;
+      if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 7) return;
       const rect = renderer.domElement.getBoundingClientRect();
       pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -925,9 +1083,11 @@
       const errEl = document.getElementById("createErr");
       errEl.textContent = "";
       const mySavedNik = localStorage.getItem(MY_NIK_KEY);
-      if (mySavedNik) {
+      if (!isOwnerDevice && mySavedNik) {
         document.getElementById("inpNik").value = mySavedNik;
         errEl.textContent = `Siz allaqachon ${mySavedNik} bilan bitta 1-qavatli uy yaratgansiz.`;
+      } else {
+        document.getElementById("inpNik").value = "";
       }
       document.getElementById("createModal").style.display = "flex";
     };
@@ -945,21 +1105,21 @@
         return;
       }
       if (!rawNik.startsWith("@")) rawNik = "@" + rawNik;
-      if (!chkSub) {
+      if (!isOwnerDevice && !chkSub) {
         errEl.textContent = "Davom etish uchun sahifaga obuna bo'lganingizni belgilang.";
         return;
       }
 
       const alreadySavedMyNik = localStorage.getItem(MY_NIK_KEY);
       const existsInList = users.some((u) => u.nik.toLowerCase() === rawNik);
-      if (alreadySavedMyNik || existsInList) {
+      if (!isOwnerDevice && (alreadySavedMyNik || existsInList)) {
         errEl.textContent = "Bitta odam faqat bitta uy yarata oladi!";
         return;
       }
 
       const newUser = {
         nik: rawNik,
-        egasi: false,
+        egasi: isOwnerDevice,
         viloyat: viloyat,
         qavat: 1,
         uslub: "klassik",
@@ -970,7 +1130,9 @@
 
       users.push(newUser);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(users));
-      localStorage.setItem(MY_NIK_KEY, rawNik);
+      if (!isOwnerDevice) {
+        localStorage.setItem(MY_NIK_KEY, rawNik);
+      }
 
       document.getElementById("createModal").style.display = "none";
       buildScene();
