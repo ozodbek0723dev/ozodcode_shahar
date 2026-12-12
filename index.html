@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>O'zbekiston Mahallasi — 3D</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #130e24;
+      font-family: "Segoe UI", Arial, sans-serif;
+      color: #f8fafc;
+    }
+    #scene-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .top-bar {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .top-bar > * { pointer-events: auto; }
+    .brand {
+      background: rgba(14, 19, 36, 0.88);
+      border: 1px solid rgba(250, 204, 21, 0.35);
+      backdrop-filter: blur(10px);
+      padding: 9px 14px;
+      border-radius: 13px;
+    }
+    .brand h1 { margin: 0; font-size: 1.02rem; color: #facc15; }
+    .brand p { margin: 2px 0 0; font-size: 0.74rem; color: #cbd5e1; }
+
+    .controls-top {
+      display: flex;
+      gap: 7px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    input, select, button {
+      background: rgba(15, 23, 42, 0.92);
+      color: #f8fafc;
+      border: 1px solid rgba(255,255,255,0.16);
+      padding: 8px 11px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      backdrop-filter: blur(10px);
+    }
+    input { width: 170px; }
+    button { cursor: pointer; }
+    button.gold {
+      background: #facc15;
+      color: #090d18;
+      font-weight: 800;
+      border: none;
+    }
+    button.sky {
+      background: #0ea5e9;
+      color: #ffffff;
+      font-weight: 800;
+      border: none;
+    }
+
+    .ranking-box {
+      position: fixed;
+      top: 74px;
+      right: 12px;
+      z-index: 20;
+      width: 245px;
+      max-height: calc(100vh - 100px);
+      overflow-y: auto;
+      background: rgba(13, 18, 34, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      backdrop-filter: blur(12px);
+      border-radius: 16px;
+      padding: 12px;
+    }
+    .ranking-title {
+      font-size: 0.86rem;
+      font-weight: 800;
+      color: #facc15;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .rank-item {
+      padding: 7px 9px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.04);
+      margin-bottom: 6px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      font-size: 0.78rem;
+    }
+    .rank-item:hover {
+      border-color: #facc15;
+      background: rgba(250, 204, 21, 0.08);
+    }
+    .rank-item strong { color: #2dd4bf; }
+    .rank-sub { color: #94a3b8; font-size: 0.72rem; margin-top: 2px; }
+
+    .label-3d {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 800;
+      white-space: nowrap;
+      cursor: pointer;
+      pointer-events: auto;
+      user-select: none;
+      transform: translate(-50%, -100%);
+      box-shadow: 0 5px 14px rgba(0,0,0,0.45);
+    }
+    .label-region {
+      background: rgba(37, 99, 235, 0.95);
+      color: #fff;
+      border: 1px solid rgba(191, 219, 254, 0.7);
+      font-size: 11.5px;
+      pointer-events: none;
+    }
+    .label-owner {
+      background: rgba(16, 185, 129, 0.95);
+      color: #fff;
+      border: 1px solid #a7f3d0;
+    }
+    .label-boss {
+      background: linear-gradient(90deg, #facc15, #f59e0b);
+      color: #090d18;
+      border: 1px solid #fef9c3;
+      font-size: 11.5px;
+    }
+    .label-tower {
+      background: rgba(14, 165, 233, 0.95);
+      color: #fff;
+      border: 1px solid #bae6fd;
+    }
+    .label-free {
+      background: rgba(250, 204, 21, 0.95);
+      color: #090d18;
+      border: 1px solid #fef08a;
+      pointer-events: none;
+    }
+
+    .house-editor {
+      display: none;
+      position: fixed;
+      bottom: 16px;
+      left: 16px;
+      z-index: 30;
+      width: min(94vw, 405px);
+      background: rgba(13, 18, 34, 0.96);
+      border: 1px solid #facc15;
+      backdrop-filter: blur(12px);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.65);
+    }
+    .editor-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .editor-head h3 { margin: 0; font-size: 1rem; color: #facc15; }
+    .editor-meta { font-size: 0.82rem; color: #cbd5e1; margin-bottom: 10px; }
+    .tower-cta {
+      width: 100%;
+      margin-bottom: 12px;
+      padding: 9px 12px;
+      border-radius: 11px;
+    }
+    .tower-controls {
+      display: none;
+      border-top: 1px solid rgba(255,255,255,0.1);
+      padding-top: 10px;
+      margin-top: 6px;
+    }
+    .floor-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 8px 0 10px;
+    }
+    .floor-row input[type="range"] { flex: 1; accent-color: #facc15; cursor: pointer; }
+    .style-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .style-btn { padding: 6px; font-size: 0.74rem; font-weight: 700; border-radius: 8px; }
+    .style-btn.active { background: #facc15; color: #090d18; border-color: #facc15; }
+    .editor-actions { display: flex; gap: 8px; }
+    .editor-actions button { flex: 1; }
+
+    .modal-bg {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(0,0,0,0.75);
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      background: #11192e;
+      border: 1px solid #38bdf8;
+      border-radius: 20px;
+      padding: 20px;
+    }
+    .modal-card h2 { margin: 0 0 10px; color: #facc15; font-size: 1.15rem; }
+    .modal-card p { margin: 6px 0; color: #cbd5e1; font-size: 0.86rem; line-height: 1.45; }
+    .form-row { margin-top: 10px; }
+    .form-row label { display: block; font-size: 0.8rem; color: #94a3b8; margin-bottom: 4px; }
+    .form-row input[type="text"], .form-row select { width: 100%; }
+    .check-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin-top: 12px;
+      font-size: 0.8rem;
+      color: #e2e8f0;
+    }
+    .err-msg { color: #f87171; font-size: 0.8rem; margin-top: 8px; min-height: 18px; }
+  </style>
+</head>
+<body>
+  <div id="scene-container"></div>
+
+  <div class="top-bar">
+    <div class="brand">
+      <h1>O'ZBEKISTON MAHALLASI · 3D</h1>
+      <p>1 qavatli uy yarating · Uy ustiga bosib uzoqroq joydan osmono'par bino quring · @ozod_code</p>
+    </div>
+    <div class="controls-top">
+      <input id="searchInput" type="text" placeholder="Nik yoki viloyat qidirish..." />
+      <select id="regionJump">
+        <option value="">Viloyatga o'tish...</option>
+      </select>
+      <button class="gold" onclick="openCreateModal()">+ Uy yaratish</button>
+      <button onclick="openDonatModal()">Donat / Karta</button>
+    </div>
+  </div>
+
+  <aside class="ranking-box">
+    <div class="ranking-title">
+      <span>🏆 REYTING</span>
+      <span style="font-size:0.7rem;color:#94a3b8;">Viloyatlar</span>
+    </div>
+    <div id="rankingList"></div>
+  </aside>
+
+  <div class="house-editor" id="houseEditor">
+    <div class="editor-head">
+      <h3 id="edNik">@nik</h3>
+      <button onclick="closeHouseEditor()" style="padding:4px 8px;">✕</button>
+    </div>
+    <div class="editor-meta" id="edMeta">1 qavatli uy o'zgarmay turadi</div>
+
+    <button class="sky tower-cta" id="btnCreateTower" onclick="createSkyscraperBesideHouse()">
+      🏙️ Osmono'par bino yaratish (uzoqroq joydan)
+    </button>
+
+    <div class="tower-controls" id="towerControls">
+      <div style="font-size:0.8rem;color:#38bdf8;font-weight:700;">Osmono'par bino qavati (1–100):</div>
+      <div class="floor-row">
+        <button onclick="stepTowerFloors(-1)">-1</button>
+        <input id="edTowerSlider" type="range" min="1" max="100" value="10" />
+        <button onclick="stepTowerFloors(1)">+1</button>
+      </div>
+
+      <div style="font-size:0.8rem;color:#94a3b8;margin-bottom:5px;">Osmono'par uslubi:</div>
+      <div class="style-row" id="edTowerStyleRow">
+        <button class="style-btn" data-style="shisha">SHISHA</button>
+        <button class="style-btn" data-style="neon">NEON</button>
+        <button class="style-btn" data-style="klassik">KLASSIK</button>
+        <button class="style-btn" data-style="oltin">OLTIN</button>
+      </div>
+    </div>
+
+    <div class="editor-actions">
+      <button class="gold" onclick="saveAllData()">Saqlash</button>
+      <button onclick="openDonatModal()">Karta (9860...)</button>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="createModal" onclick="if(event.target===this)this.style.display='none'">
+    <div class="modal-card">
+      <h2>1 qavatli uy yaratish</h2>
+      <p>Obuna bo'ling va bitta uy yarating. Bitta odam faqat <strong>bitta uy</strong> yarata oladi.</p>
+      <div class="form-row">
+        <label>Instagram nikingiz (@ bilan)</label>
+        <input id="inpNik" type="text" placeholder="@foydalanuvchi" />
+      </div>
+      <div class="form-row">
+        <label>Viloyatingiz</label>
+        <select id="inpViloyat"></select>
+      </div>
+      <label class="check-row">
+        <input id="chkSub" type="checkbox" />
+        <span>Men sahifaga obuna bo'ldim.</span>
+      </label>
+      <div class="err-msg" id="createErr"></div>
+      <button class="gold" style="width:100%;margin-top:8px;" onclick="submitHouse()">Tekshir va 1-qavatli uy yarat</button>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="donatModal" onclick="if(event.target===this)this.style.display='none'">
+    <div class="modal-card">
+      <h2>Donat (Osmono'par qavatlari)</h2>
+      <p>Narx: <strong>1 qavat = 200 so'm</strong>, <strong>100 qavat = 20 000 so'm</strong>.</p>
+      <p><strong>Karta:</strong> <code>9860170103735131</code><br/><strong>Egasining ismi:</strong> AHMADOV OZODBEK<br/><strong>Telegram:</strong> <code>@ozod_code</code></p>
+      <button class="gold" style="width:100%;margin-top:12px;" onclick="document.getElementById('donatModal').style.display='none'">Yopish</button>
+    </div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+    import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
+
+    const STORAGE_KEY = "ozodcode_mahalla_users_v6";
+    const MY_NIK_KEY = "ozodcode_my_nik_v6";
+    const PRICE_PER_FLOOR = 200;
+
+    const REGIONS = [
+      { name: "TOSHKENT SHAHRI", x: 0, z: 0, landmark: "tower" },
+      { name: "SAMARQAND", x: -64, z: -32, landmark: "dome" },
+      { name: "BUXORO", x: -64, z: 32, landmark: "minaret" },
+      { name: "XORAZM", x: -128, z: 0, landmark: "minaret" },
+      { name: "TOSHKENT VILOYATI", x: 64, z: -32, landmark: "none" },
+      { name: "NAMANGAN", x: 128, z: -64, landmark: "none" },
+      { name: "ANDIJON", x: 128, z: 0, landmark: "none" },
+      { name: "FARG'ONA", x: 128, z: 64, landmark: "none" },
+      { name: "QASHQADARYO", x: 0, z: 64, landmark: "dome" },
+      { name: "SURXONDARYO", x: 64, z: 64, landmark: "none" },
+      { name: "JIZZAX", x: -32, z: -64, landmark: "none" },
+      { name: "NAVOIY", x: -96, z: -64, landmark: "none" },
+      { name: "SIRDARYO", x: 64, z: 0, landmark: "none" },
+      { name: "QORAQALPOG'ISTON", x: -128, z: -64, landmark: "dome" }
+    ];
+
+    const STYLE_CONFIG = {
+      shisha: { wall: 0x38bdf8, trim: 0xbae6fd, roof: 0x0284c7, win: 0xf0f9ff, label: "SHISHA" },
+      neon:   { wall: 0x1e293b, trim: 0x2dd4bf, roof: 0x0f766e, win: 0x5eead4, label: "NEON" },
+      klassik:{ wall: 0xe7d3b5, trim: 0xfef3c7, roof: 0x1e40af, win: 0xfef08a, label: "KLASSIK" },
+      oltin:  { wall: 0xfacc15, trim: 0xfef9c3, roof: 0xb45309, win: 0xffffff, label: "OLTIN" }
+    };
+
+    const container = document.getElementById("scene-container");
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x1b1530);
+    scene.fog = new THREE.FogExp2(0x1b1530, 0.0022);
+
+    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 900);
+    camera.position.set(24, 26, 38);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    container.appendChild(renderer.domElement);
+
+    const labelRenderer = new CSS2DRenderer();
+    labelRenderer.setSize(window.innerWidth, window.innerHeight);
+    labelRenderer.domElement.style.position = "fixed";
+    labelRenderer.domElement.style.top = "0";
+    labelRenderer.domElement.style.left = "0";
+    labelRenderer.domElement.style.pointerEvents = "none";
+    labelRenderer.domElement.style.zIndex = "10";
+    container.appendChild(labelRenderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.maxPolarAngle = Math.PI / 2.15;
+    controls.minDistance = 8;
+    controls.maxDistance = 250;
+
+    scene.add(new THREE.AmbientLight(0xa3bce8, 1.15));
+    const sunLight = new THREE.DirectionalLight(0xffd29d, 1.65);
+    sunLight.position.set(60, 90, 50);
+    sunLight.castShadow = true;
+    scene.add(sunLight);
+
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(460, 380),
+      new THREE.MeshStandardMaterial({ color: 0x162032, roughness: 0.92 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    const roadMat = new THREE.MeshStandardMaterial({ color: 0x263248, roughness: 0.8 });
+    const lampMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    for (let x = -160; x <= 160; x += 32) {
+      const rX = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.08, 340), roadMat);
+      rX.position.set(x, 0.04, 0);
+      scene.add(rX);
+    }
+    for (let z = -96; z <= 96; z += 32) {
+      const rZ = new THREE.Mesh(new THREE.BoxGeometry(380, 0.08, 3.2), roadMat);
+      rZ.position.set(0, 0.04, z);
+      scene.add(rZ);
+    }
+    for (let x = -144; x <= 144; x += 32) {
+      for (let z = -80; z <= 80; z += 32) {
+        const pole = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.09, 0.12, 4.2, 6),
+          new THREE.MeshStandardMaterial({ color: 0x64748b })
+        );
+        pole.position.set(x + 2.2, 2.1, z + 2.2);
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), lampMat);
+        bulb.position.set(x + 2.2, 4.3, z + 2.2);
+        scene.add(pole, bulb);
+      }
+    }
+
+    const dynamicGroup = new THREE.Group();
+    scene.add(dynamicGroup);
+
+    const clickableMeshes = [];
+    let selectedNik = null;
+    let users = [];
+    const userCoords = new Map();
+
+    function createBaseOneFloorHouse(styleKey = "klassik", userNik = "") {
+      const cfg = STYLE_CONFIG[styleKey] || STYLE_CONFIG.klassik;
+      const g = new THREE.Group();
+
+      const yard = new THREE.Mesh(
+        new THREE.BoxGeometry(2.3, 0.14, 2.8),
+        new THREE.MeshStandardMaterial({ color: 0x1b4332, roughness: 0.85 })
+      );
+      yard.position.y = 0.07;
+      g.add(yard);
+
+      const plinth = new THREE.Mesh(
+        new THREE.BoxGeometry(1.7, 0.22, 1.6),
+        new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.8 })
+      );
+      plinth.position.y = 0.25;
+      g.add(plinth);
+
+      const bodyH = 0.72;
+      const baseY = 0.36;
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(1.6, bodyH, 1.5),
+        new THREE.MeshStandardMaterial({ color: cfg.wall, roughness: 0.4 })
+      );
+      body.position.y = baseY + bodyH / 2;
+      body.userData.nik = userNik;
+      g.add(body);
+      clickableMeshes.push(body);
+
+      const roof = new THREE.Mesh(
+        new THREE.ConeGeometry(1.36, 0.92, 4),
+        new THREE.MeshStandardMaterial({ color: cfg.roof, roughness: 0.45 })
+      );
+      roof.rotation.y = Math.PI / 4;
+      roof.position.y = baseY + bodyH + 0.46;
+      roof.userData.nik = userNik;
+      g.add(roof);
+      clickableMeshes.push(roof);
+
+      const winMat = new THREE.MeshBasicMaterial({ color: cfg.win });
+      [-0.42, 0.42].forEach((wx) => {
+        const win = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.22, 0.08), winMat);
+        win.position.set(wx, baseY + 0.4, 0.77);
+        g.add(win);
+      });
+
+      const door = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.5, 0.08),
+        new THREE.MeshStandardMaterial({ color: 0x5c2d16 })
+      );
+      door.position.set(0, baseY + 0.25, 0.77);
+      g.add(door);
+
+      return g;
+    }
+
+    function createSkyscraper(floors = 10, styleKey = "shisha", userNik = "") {
+      const cfg = STYLE_CONFIG[styleKey] || STYLE_CONFIG.shisha;
+      const g = new THREE.Group();
+
+      const visFloors = Math.min(Math.max(Number(floors || 1), 1), 22);
+      const floorH = floors >= 100 ? 0.55 : 0.72;
+      const totalH = visFloors * floorH;
+
+      const pad = new THREE.Mesh(
+        new THREE.BoxGeometry(2.0, 0.16, 2.0),
+        new THREE.MeshStandardMaterial({ color: 0x334155 })
+      );
+      pad.position.y = 0.08;
+      g.add(pad);
+
+      const tower = new THREE.Mesh(
+        new THREE.BoxGeometry(1.5, totalH, 1.5),
+        new THREE.MeshStandardMaterial({ color: cfg.wall, roughness: 0.25, metalness: 0.45 })
+      );
+      tower.position.y = 0.16 + totalH / 2;
+      tower.userData.nik = userNik;
+      g.add(tower);
+      clickableMeshes.push(tower);
+
+      const cap = new THREE.Mesh(
+        new THREE.ConeGeometry(1.2, 0.85, 4),
+        new THREE.MeshStandardMaterial({ color: cfg.roof })
+      );
+      cap.rotation.y = Math.PI / 4;
+      cap.position.y = 0.16 + totalH + 0.42;
+      cap.userData.nik = userNik;
+      g.add(cap);
+      clickableMeshes.push(cap);
+
+      const winMat = new THREE.MeshBasicMaterial({ color: cfg.win });
+      for (let f = 0; f < visFloors; f++) {
+        const wy = 0.52 + f * floorH;
+        [-0.4, 0, 0.4].forEach((wx) => {
+          const w = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.2, 0.08), winMat);
+          w.position.set(wx, wy, 0.77);
+          g.add(w);
+        });
+      }
+
+      return g;
+    }
+
+    function createLandmark(type) {
+      const g = new THREE.Group();
+      if (type === "dome") {
+        const base = new THREE.Mesh(new THREE.BoxGeometry(5.5, 2.2, 5.5), new THREE.MeshStandardMaterial({ color: 0xd9b382 }));
+        base.position.y = 1.1;
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(2.1, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x0284c7 }));
+        dome.position.y = 2.2;
+        g.add(base, dome);
+      } else if (type === "minaret") {
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.05, 9.5, 12), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
+        pillar.position.y = 4.75;
+        const top = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.2, 12), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
+        top.position.y = 10.6;
+        g.add(pillar, top);
+      } else if (type === "tower") {
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.9, 15, 12), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
+        shaft.position.y = 7.5;
+        const ring = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 1.1, 16), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
+        ring.position.y = 11.2;
+        const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.25, 5.5, 8), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+        spire.position.y = 17.5;
+        g.add(shaft, ring, spire);
+      }
+      return g;
+    }
+
+    function deduplicateUsers(list) {
+      const seen = new Set();
+      const result = [];
+      for (const u of list) {
+        const cleanNik = (u.nik || "").trim().toLowerCase();
+        if (!cleanNik || seen.has(cleanNik)) continue;
+        seen.add(cleanNik);
+        result.push({
+          nik: cleanNik.startsWith("@") ? cleanNik : "@" + cleanNik,
+          egasi: Boolean(u.egasi) || cleanNik === "@ozodcode",
+          viloyat: (u.viloyat || "TOSHKENT SHAHRI").toUpperCase(),
+          qavat: 1,
+          uslub: u.uslub || "klassik",
+          osmonoparBor: Boolean(u.osmonoparBor),
+          osmonoparQavat: Math.min(Math.max(Number(u.osmonoparQavat || 10), 1), 100),
+          osmonoparUslub: u.osmonoparUslub || "shisha"
+        });
+      }
+      return result;
+    }
+
+    async function loadUsers() {
+      let fileUsers = [];
+      try {
+        const res = await fetch("mahalla_data.json?t=" + Date.now());
+        if (res.ok) {
+          const data = await res.json();
+          fileUsers = data.ishtirokchilar || [];
+        }
+      } catch (e) {}
+
+      let localUsers = [];
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) localUsers = JSON.parse(saved);
+      } catch (e) {}
+
+      users = deduplicateUsers([...localUsers, ...fileUsers]);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(users));
+      } catch (e) {}
+    }
+
+    const regionJump = document.getElementById("regionJump");
+    const inpViloyat = document.getElementById("inpViloyat");
+    REGIONS.forEach((r) => {
+      const opt1 = document.createElement("option");
+      opt1.value = `${r.x},${r.z}`;
+      opt1.textContent = r.name;
+      regionJump.appendChild(opt1);
+
+      const opt2 = document.createElement("option");
+      opt2.value = r.name;
+      opt2.textContent = r.name;
+      inpViloyat.appendChild(opt2);
+    });
+
+    function focusAt(x, z, yOffset = 3) {
+      controls.target.set(x, yOffset, z);
+      camera.position.set(x + 12, yOffset + 12, z + 18);
+    }
+
+    function renderRanking() {
+      const listEl = document.getElementById("rankingList");
+      listEl.innerHTML = "";
+
+      const statsByReg = REGIONS.map((r) => {
+        const regUsers = users.filter((u) => u.viloyat === r.name);
+        const totalFloors = regUsers.reduce((s, u) => s + 1 + (u.osmonoparBor ? Number(u.osmonoparQavat || 10) : 0), 0);
+        return { name: r.name, x: r.x, z: r.z, count: regUsers.length, floors: totalFloors };
+      }).sort((a, b) => (b.floors - a.floors) || (b.count - a.count));
+
+      statsByReg.forEach((st, idx) => {
+        const div = document.createElement("div");
+        div.className = "rank-item";
+        div.innerHTML = `
+          <div><strong>#${idx + 1} ${st.name}</strong></div>
+          <div class="rank-sub">${st.count}/50 uy · ${st.floors} qavat</div>
+        `;
+        div.onclick = () => focusAt(st.x, st.z, 2);
+        listEl.appendChild(div);
+      });
+    }
+
+    function syncEditorUI(u) {
+      document.getElementById("edNik").textContent = u.egasi ? `👑 ${u.nik} (EGASI)` : u.nik;
+      const btnTower = document.getElementById("btnCreateTower");
+      const towerCtrls = document.getElementById("towerControls");
+
+      if (!u.osmonoparBor) {
+        btnTower.style.display = "block";
+        towerCtrls.style.display = "none";
+        document.getElementById("edMeta").textContent =
+          `${u.viloyat} · 1 qavatli uy o'zgarmay turadi`;
+      } else {
+        btnTower.style.display = "none";
+        towerCtrls.style.display = "block";
+        document.getElementById("edTowerSlider").value = u.osmonoparQavat;
+        document.querySelectorAll("#edTowerStyleRow .style-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.style === u.osmonoparUslub);
+        });
+        const cost = u.osmonoparQavat * PRICE_PER_FLOOR;
+        document.getElementById("edMeta").textContent =
+          `${u.viloyat} · 1q uy + ${u.osmonoparQavat}q osmono'par (${cost.toLocaleString()} so'm)`;
+      }
+    }
+
+    function openHouseEditor(nik) {
+      const u = users.find((x) => x.nik.toLowerCase() === nik.toLowerCase());
+      if (!u) return;
+      selectedNik = u.nik;
+      syncEditorUI(u);
+      document.getElementById("houseEditor").style.display = "block";
+    }
+
+    window.closeHouseEditor = () => {
+      document.getElementById("houseEditor").style.display = "none";
+      selectedNik = null;
+    };
+
+    window.createSkyscraperBesideHouse = () => {
+      if (!selectedNik) return;
+      const u = users.find((x) => x.nik.toLowerCase() === selectedNik.toLowerCase());
+      if (!u) return;
+      u.osmonoparBor = true;
+      u.osmonoparQavat = u.osmonoparQavat || 10;
+      u.osmonoparUslub = u.osmonoparUslub || "shisha";
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(users));
+      syncEditorUI(u);
+      buildScene();
+    };
+
+    function updateTowerFromUI() {
+      if (!selectedNik) return;
+      const u = users.find((x) => x.nik.toLowerCase() === selectedNik.toLowerCase());
+      if (!u || !u.osmonoparBor) return;
+
+      u.osmonoparQavat = Math.min(Math.max(Number(document.getElementById("edTowerSlider").value), 1), 100);
+      const activeBtn = document.querySelector("#edTowerStyleRow .style-btn.active");
+      if (activeBtn) u.osmonoparUslub = activeBtn.dataset.style;
+
+      syncEditorUI(u);
+      buildScene();
+    }
+
+    window.stepTowerFloors = (delta) => {
+      const slider = document.getElementById("edTowerSlider");
+      slider.value = Math.min(Math.max(Number(slider.value) + delta, 1), 100);
+      updateTowerFromUI();
+    };
+
+    document.getElementById("edTowerSlider").addEventListener("input", updateTowerFromUI);
+
+    document.querySelectorAll("#edTowerStyleRow .style-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#edTowerStyleRow .style-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        updateTowerFromUI();
+      });
+    });
+
+    window.saveAllData = () => {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(users));
+      alert("Saqlandi!");
+    };
+
+    function buildScene() {
+      while (dynamicGroup.children.length > 0) {
+        dynamicGroup.remove(dynamicGroup.children[0]);
+      }
+      clickableMeshes.length = 0;
+      userCoords.clear();
+
+      REGIONS.forEach((reg) => {
+        const plaza = new THREE.Mesh(
+          new THREE.BoxGeometry(40, 0.18, 44),
+          new THREE.MeshStandardMaterial({ color: 0x1e2b42, roughness: 0.85 })
+        );
+        plaza.position.set(reg.x, 0.09, reg.z);
+        dynamicGroup.add(plaza);
+
+        const regDiv = document.createElement("div");
+        regDiv.className = "label-3d label-region";
+        regDiv.textContent = `${reg.name} · 50 HOVLI`;
+        const regLabel = new CSS2DObject(regDiv);
+        regLabel.position.set(reg.x, 5.5, reg.z - 20);
+        dynamicGroup.add(regLabel);
+
+        if (reg.landmark !== "none") {
+          const lm = createLandmark(reg.landmark);
+          lm.position.set(reg.x, 0.18, reg.z - 7);
+          dynamicGroup.add(lm);
+        }
+
+        const regUsers = users.filter((u) => u.viloyat === reg.name);
+        const cols = 10;
+        const rows = 5;
+        const cellW = 3.7;
+        const cellD = 5.0;
+        const startX = reg.x - ((cols - 1) * cellW) / 2;
+        const startZ = reg.z + 1.5;
+
+        let slot = 0;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            if (slot >= 50) break;
+            const px = startX + c * cellW;
+            const pz = startZ + r * cellD;
+
+            const u = regUsers[slot];
+            if (u) {
+              // 1-qavatli uy chaproqda, osmono'par bino uzoqroqda (+2.45) o'ngda
+              const baseHouse = createBaseOneFloorHouse(u.uslub, u.nik);
+              baseHouse.position.set(px - 1.15, 0.18, pz);
+              dynamicGroup.add(baseHouse);
+              userCoords.set(u.nik.toLowerCase(), { x: px, z: pz, y: 2.5 });
+
+              const uDiv = document.createElement("div");
+              uDiv.className = `label-3d ${u.egasi ? "label-boss" : "label-owner"}`;
+              uDiv.textContent = u.egasi ? `👑 EGASI · ${u.nik} (1q)` : `${u.nik} (1q uy)`;
+              uDiv.onclick = () => openHouseEditor(u.nik);
+
+              const uLabel = new CSS2DObject(uDiv);
+              uLabel.position.set(px - 1.15, 2.3, pz);
+              dynamicGroup.add(uLabel);
+
+              if (u.osmonoparBor) {
+                const tFloors = Number(u.osmonoparQavat || 10);
+                const tower = createSkyscraper(tFloors, u.osmonoparUslub, u.nik);
+                tower.position.set(px + 2.45, 0.18, pz);
+                dynamicGroup.add(tower);
+
+                const visH = Math.min(Math.max(tFloors, 1), 22) * (tFloors >= 100 ? 0.55 : 0.72);
+                const tDiv = document.createElement("div");
+                tDiv.className = "label-3d label-tower";
+                tDiv.textContent = `🏙️ ${tFloors}q osmono'par`;
+                tDiv.onclick = () => openHouseEditor(u.nik);
+
+                const tLabel = new CSS2DObject(tDiv);
+                tLabel.position.set(px + 2.45, visH + 1.6, pz);
+                dynamicGroup.add(tLabel);
+              }
+            } else {
+              const border = new THREE.LineSegments(
+                new THREE.EdgesGeometry(new THREE.BoxGeometry(2.4, 0.08, 2.4)),
+                new THREE.LineBasicMaterial({ color: 0xfacc15 })
+              );
+              border.position.set(px, 0.22, pz);
+              dynamicGroup.add(border);
+
+              if (slot === 0) {
+                const fDiv = document.createElement("div");
+                fDiv.className = "label-3d label-free";
+                fDiv.textContent = "• SIZNING NIKINGIZ?";
+                const fLabel = new CSS2DObject(fDiv);
+                fLabel.position.set(px, 1.3, pz);
+                dynamicGroup.add(fLabel);
+              }
+            }
+            slot++;
+          }
+        }
+      });
+
+      renderRanking();
+    }
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let downPos = { x: 0, y: 0 };
+
+    renderer.domElement.addEventListener("pointerdown", (e) => {
+      downPos = { x: e.clientX, y: e.clientY };
+    });
+
+    renderer.domElement.addEventListener("pointerup", (e) => {
+      if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6) return;
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(clickableMeshes, false);
+      if (hits.length > 0 && hits[0].object.userData.nik) {
+        openHouseEditor(hits[0].object.userData.nik);
+      }
+    });
+
+    window.openCreateModal = () => {
+      const errEl = document.getElementById("createErr");
+      errEl.textContent = "";
+      const mySavedNik = localStorage.getItem(MY_NIK_KEY);
+      if (mySavedNik) {
+        document.getElementById("inpNik").value = mySavedNik;
+        errEl.textContent = `Siz allaqachon ${mySavedNik} bilan bitta 1-qavatli uy yaratgansiz.`;
+      }
+      document.getElementById("createModal").style.display = "flex";
+    };
+
+    window.submitHouse = () => {
+      const errEl = document.getElementById("createErr");
+      errEl.textContent = "";
+
+      let rawNik = document.getElementById("inpNik").value.trim().toLowerCase();
+      const viloyat = document.getElementById("inpViloyat").value;
+      const chkSub = document.getElementById("chkSub").checked;
+
+      if (!rawNik) {
+        errEl.textContent = "Instagram nikingizni kiriting.";
+        return;
+      }
+      if (!rawNik.startsWith("@")) rawNik = "@" + rawNik;
+      if (!chkSub) {
+        errEl.textContent = "Davom etish uchun sahifaga obuna bo'lganingizni belgilang.";
+        return;
+      }
+
+      const alreadySavedMyNik = localStorage.getItem(MY_NIK_KEY);
+      const existsInList = users.some((u) => u.nik.toLowerCase() === rawNik);
+      if (alreadySavedMyNik || existsInList) {
+        errEl.textContent = "Bitta odam faqat bitta uy yarata oladi!";
+        return;
+      }
+
+      const newUser = {
+        nik: rawNik,
+        egasi: false,
+        viloyat: viloyat,
+        qavat: 1,
+        uslub: "klassik",
+        osmonoparBor: false,
+        osmonoparQavat: 10,
+        osmonoparUslub: "shisha"
+      };
+
+      users.push(newUser);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(users));
+      localStorage.setItem(MY_NIK_KEY, rawNik);
+
+      document.getElementById("createModal").style.display = "none";
+      buildScene();
+      if (userCoords.has(rawNik)) {
+        const p = userCoords.get(rawNik);
+        focusAt(p.x, p.z, p.y);
+      }
+      openHouseEditor(rawNik);
+    };
+
+    document.getElementById("searchInput").addEventListener("input", (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      if (!q) return;
+      const foundUser = users.find((u) => u.nik.toLowerCase().includes(q));
+      if (foundUser && userCoords.has(foundUser.nik.toLowerCase())) {
+        const pos = userCoords.get(foundUser.nik.toLowerCase());
+        focusAt(pos.x, pos.z, pos.y);
+        return;
+      }
+      const foundReg = REGIONS.find((r) => r.name.toLowerCase().includes(q));
+      if (foundReg) focusAt(foundReg.x, foundReg.z, 3);
+    });
+
+    regionJump.addEventListener("change", (e) => {
+      if (!e.target.value) return;
+      const [x, z] = e.target.value.split(",").map(Number);
+      focusAt(x, z, 3);
+    });
+
+    window.openDonatModal = () => {
+      document.getElementById("donatModal").style.display = "flex";
+    };
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      labelRenderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    await loadUsers();
+    buildScene();
+
+    const savedNik = localStorage.getItem(MY_NIK_KEY);
+    if (savedNik && userCoords.has(savedNik.toLowerCase())) {
+      const p = userCoords.get(savedNik.toLowerCase());
+      focusAt(p.x, p.z, p.y);
+    } else if (userCoords.has("@ozodcode")) {
+      const p = userCoords.get("@ozodcode");
+      focusAt(p.x, p.z, p.y);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+      labelRenderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>

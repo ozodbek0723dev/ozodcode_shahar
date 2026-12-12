@@ -1,0 +1,20 @@
+{
+  "mahalla_nomi": "O'zbekiston Mahallasi",
+  "maksimal_qavat": 100,
+  "qavat_narxi_som": 200,
+  "donat_karta": "9860170103735131",
+  "donat_egasi": "AHMADOV OZODBEK",
+  "telegram_nik": "@ozod_code",
+  "ishtirokchilar": [
+    {
+      "nik": "@ozodcode",
+      "egasi": true,
+      "viloyat": "TOSHKENT SHAHRI",
+      "qavat": 1,
+      "uslub": "oltin",
+      "osmonoparBor": true,
+      "osmonoparQavat": 100,
+      "osmonoparUslub": "oltin"
+    }
+  ]
+}
